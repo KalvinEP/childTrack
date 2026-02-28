@@ -1,0 +1,74 @@
+query ListMyChildren @auth(level: USER, insecureReason: "This operation is safe to expose to all logged in users.") {
+  children(where: {userId: {eq_expr: "auth.uid"}}) {
+    id
+    name
+    dateOfBirth
+    gender
+    nickname
+    activities_on_child {
+      id
+      activityType
+      activityDate
+      sport {
+        name
+      }
+      durationMinutes
+    }
+    sports_on_child {
+      id
+      name
+      description
+      iconUrl
+    }
+  }
+}
+
+mutation AddChild($name: String!, $dateOfBirth: Date!, $gender: String, $nickname: String) @auth(level: USER, insecureReason: "This operation is safe to expose to all logged in users.") {
+  child_insert(data: {
+    userId_expr: "auth.uid",
+    name: $name,
+    dateOfBirth: $dateOfBirth,
+    gender: $gender,
+    nickname: $nickname
+  }) {
+    id
+  }
+}
+
+query GetActivityDetails($activityId: UUID!) @auth(level: USER, insecureReason: "This operation is safe to expose to all logged in users.") {
+  activity(id: $activityId) {
+    id
+    activityType
+    activityDate
+    durationMinutes
+    notes
+    location
+    child {
+      id
+      name
+    }
+    sport {
+      id
+      name
+    }
+    statistics_on_activity {
+      id
+      statName
+      statValue
+      unit
+      createdAt
+    }
+  }
+}
+
+mutation RecordNewStatistic($activityId: UUID!, $statName: String!, $statValue: Float!, $unit: String) @auth(level: USER, insecureReason: "This operation is safe to expose to all logged in users.") {
+  statistic_insert(data: {
+    activityId: $activityId,
+    statName: $statName,
+    statValue: $statValue,
+    unit: $unit,
+    createdAt_expr: "request.time"
+  }) {
+    id
+  }
+}

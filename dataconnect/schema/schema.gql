@@ -1,0 +1,42 @@
+type User @table {
+  displayName: String!
+  createdAt: Timestamp!
+  email: String
+  photoUrl: String
+}
+
+type Child @table {
+  user: User!
+  name: String!
+  dateOfBirth: Date!
+  createdAt: Timestamp!
+  nickname: String
+  gender: String
+}
+
+type Sport @table {
+  child: Child!
+  name: String!
+  createdAt: Timestamp!
+  description: String
+  iconUrl: String
+}
+
+type Activity @table {
+  child: Child!
+  sport: Sport!
+  activityType: String!
+  activityDate: Date!
+  createdAt: Timestamp!
+  durationMinutes: Int
+  notes: String
+  location: String
+}
+
+type Statistic @table {
+  activity: Activity!
+  statName: String!
+  statValue: Float!
+  createdAt: Timestamp!
+  unit: String
+}

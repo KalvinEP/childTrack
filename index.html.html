@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ScoreSprout with Firebase Integration</title>
+  <meta name="description" content="Track your child's cricket matches, achievements, and photos with Firebase backend." />
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+
+  <style>
+    :root {
+      --bg0: #fbfaf6;
+      --bg1: #f6f2ea;
+      --ink: #15130f;
+      --muted: rgba(21, 19, 15, 0.72);
+      --hair: rgba(21, 19, 15, 0.14);
+      --panel: rgba(255, 255, 255, 0.62);
+      --shadow: 0 18px 55px rgba(21, 19, 15, 0.10);
+
+      --grass: #0f766e;
+      --clay: #b45309;
+
+      --r-xl: 26px;
+      --r-lg: 18px;
+      --r-md: 14px;
+      --max: 1140px;
+
+      --h1: clamp(2.35rem, 4.4vw, 4.35rem);
+      --h2: clamp(1.55rem, 2.3vw, 2.35rem);
+      --h3: clamp(1.12rem, 1.4vw, 1.35rem);
+      --p: clamp(1rem, 1.1vw, 1.06rem);
+      --small: 0.94rem;
+      --lh: 1.58;
+    }
+
+    body {
+      margin: 0;
+      font-family: Manrope, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, var(--bg0), var(--bg1));
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .wrap {
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      background: var(--bg0);
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--hair);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header h1 {
+      font-family: Fraunces, serif;
+      font-weight: 700;
+      font-size: var(--h2);
+      margin: 0;
+      color: var(--grass);
+      cursor: default;
+    }
+
+    button {
+      cursor: pointer;
+      border-radius: var(--r-md);
+      border: none;
+      padding: 10px 16px;
+      font-weight: 600;
+      font-size: var(--p);
+      transition: background-color 0.3s ease;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--clay), var(--grass));
+      color: white;
+    }
+
+    button.primary:hover {
+      background: linear-gradient(135deg, var(--grass), var(--clay));
+    }
+
+    button.ghost {
+      background: transparent;
+      border: 1px solid var(--hair);
+      color: var(--ink);
+    }
+
+    button.ghost:hover {
+      background: var(--panel);
+    }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    section.panel {
+      background: var(--panel);
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    h2 {
+      font-family: Fraunces, serif;
+      font-weight: 700;
+      font-size: var(--h2);
+      margin-top: 0;
+      margin-bottom: 12px;
+      color: var(--grass);
+    }
+
+    label {
+      display: block;
+      margin-bottom: 10px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--hair);
+      font-size: var(--p);
+      font-family: inherit;
+      box-sizing: border-box;
+      margin-top: 4px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 60px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .form-row > div {
+      flex: 1 1 200px;
+    }
+
+    .match-list {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid var(--hair);
+      border-radius: var(--r-md);
+      background: white;
+    }
+
+    .match-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--hair);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .match-item:last-child {
+      border-bottom: none;
+    }
+
+    .match-item:hover {
+      background: var(--panel);
+    }
+
+    .match-item .info {
+      flex: 1;
+    }
+
+    .match-item .date {
+      color: var(--muted);
+      font-size: 0.9rem;
+      white-space: nowrap;
+      margin-left: 12px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: white;
+      padding: 16px;
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow);
+      flex: 1 1 200px;
+      text-align: center;
+    }
+
+    .stat h3 {
+      margin: 0 0 8px 0;
+      font-family: Fraunces, serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: var(--clay);
+    }
+
+    .stat p {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    #battingGraph {
+      max-width: 100%;
+      height: 250px;
+      background: white;
+      border-radius: var(--r-md);
+      box-shadow: var(--shadow);
+      padding: 10px;
+    }
+
+    /* Modal styles */
+    dialog {
+      border: none;
+      border-radius: var(--r-lg);
+      box-shadow: var(--shadow);
+      width: 90%;
+      max-width: 600px;
+      padding: 20px;
+      font-family: inherit;
+    }
+
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.4);
+    }
+
+    dialog h3 {
+      margin-top: 0;
+      font-family: Fraunces, serif;
+      color: var(--grass);
+    }
+
+    dialog img {
+      max-width: 100%;
+      border-radius: var(--r-md);
+      margin-top: 10px;
+    }
+
+    .photo-gallery {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .photo-gallery img {
+      width: 100px;
+      height: 70px;
+      object-fit: cover;
+      border-radius: var(--r-md);
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border-color 0.3s ease;
+    }
+
+    .photo-gallery img:hover {
+      border-color: var(--grass);
+    }
+
+    /* Responsive */
+    @media (max-width: 700px) {
+      .form-row {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ScoreSprout</h1>
+    <div id="authButtons">
+      <button class="ghost" id="btnLogin">Login</button>
+      <button class="primary" id="btnRegister">Register</button>
+    </div>
+    <div id="userInfo" style="display:none;">
+      <span id="userEmail" style="margin-right: 12px;"></span>
+      <button class="ghost" id="btnLogout">Logout</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="dashboard" style="display:none;">
+      <div class="stats">
+        <div class="stat">
+          <h3>Batting Average</h3>
+          <p id="battingAvg">-</p>
+        </div>
+        <div class="stat">
+          <h3>Bowling Average</h3>
+          <p id="bowlingAvg">-</p>
+        </div>
+      </div>
+
+      <canvas id="battingGraph"></canvas>
+
+      <section class="panel">
+        <h2>Matches</h2>
+        <button class="primary" id="btnAddMatch">Add New Match</button>
+        <div class="match-list" id="matchList"></div>
+      </section>
+    </section>
+
+    <section id="authSection" style="max-width: 400px; margin: auto;">
+      <h2 id="authTitle">Login with Email Link</h2>
+      <form id="authForm">
+        <label for="emailInput">Email</label>
+        <input type="email" id="emailInput" required placeholder="you@example.com" autocomplete="email" />
+        <button class="primary" type="submit" id="authSubmitBtn">Send Sign-In Link</button>
+      </form>
+      <p id="authMessage" style="color: var(--clay); margin-top: 12px;"></p>
+    </section>
+  </main>
+
+  <!-- Add/Edit Match Modal -->
+  <dialog id="matchDialog">
+    <form method="dialog" id="matchForm">
+      <h3 id="matchDialogTitle">Add Match</h3>
+
+      <label for="teamForInput">Team Played For</label>
+      <input type="text" id="teamForInput" required placeholder="e.g., Hawks U11 A" />
+
+      <label for="opponentInput">Opponent</label>
+      <input type="text" id="opponentInput" required placeholder="e.g., Riverside U11" />
+
+      <label for="dateInput">Match Date</label>
+      <input type="date" id="dateInput" required />
+
+      <label for="resultInput">Match Result</label>
+      <select id="resultInput" required>
+        <option value="" disabled selected>Select result</option>
+        <option value="Win">Win</option>
+        <option value="Loss">Loss</option>
+        <option value="Tie/Draw">Tie/Draw</option>
+        <option value="No result">No result</option>
+      </select>
+
+      <label for="runsInput">Runs Scored</label>
+      <input type="number" id="runsInput" min="0" placeholder="e.g., 47" />
+
+      <label for="ballsInput">Balls Faced</label>
+      <input type="number" id="ballsInput" min="0" placeholder="e.g., 32" />
+
+      <label for="howOutInput">How Out</label>
+      <select id="howOutInput">
+        <option value="" selected>Not out / Did not bat</option>
+        <option>Not out</option>
+        <option>Bowled</option>
+        <option>Caught</option>
+        <option>LBW</option>
+        <option>Run out</option>
+        <option>Stumped</option>
+        <option>Hit wicket</option>
+        <option>Retired</option>
+        <option>Did not bat</option>
+      </select>
+
+      <label for="batNotesInput">Batting Notes</label>
+      <input type="text" id="batNotesInput" placeholder="Optional notes" />
+
+      <label for="oversInput">Overs Bowled</label>
+      <input type="number" id="oversInput" min="0" step="0.1" placeholder="e.g., 3.0" />
+
+      <label for="maidensInput">Maidens</label>
+      <input type="number" id="maidensInput" min="0" placeholder="e.g., 1" />
+
+      <label for="runsConcededInput">Runs Conceded</label>
+      <input type="number" id="runsConcededInput" min="0" placeholder="e.g., 12" />
+
+      <label for="wicketsInput">Wickets</label>
+      <input type="number" id="wicketsInput" min="0" placeholder="e.g., 2" />
+
+      <label for="bowlNotesInput">Bowling Notes</label>
+      <input type="text" id="bowlNotesInput" placeholder="Optional notes" />
+
+      <label for="marginInput">Biggest Win Margin</label>
+      <input type="text" id="marginInput" placeholder="e.g., Won by 25 runs" />
+
+      <label for="batInput">Bat Used</label>
+      <input type="text" id="batInput" placeholder="e.g., Gray-Nicolls Powerbow 6" />
+
+      <label for="shoesInput">Footwear</label>
+      <select id="shoesInput">
+        <option value="" selected>None</option>
+        <option>Studs</option>
+        <option>Spikes</option>
+        <option>Trainers</option>
+      </select>
+
+      <label for="equipNotesInput">Equipment Notes</label>
+      <input type="text" id="equipNotesInput" placeholder="Optional notes" />
+
+      <label for="photosInput">Upload Photos / Scorecards</label>
+      <input type="file" id="photosInput" accept="image/*" multiple />
+
+      <menu>
+        <button type="submit" class="primary">Save Match</button>
+        <button type="button" id="cancelMatchBtn">Cancel</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <!-- Match Details Modal -->
+  <dialog id="matchDetailsDialog">
+    <button id="closeDetailsBtn" style="float:right; font-size: 1.2rem; background:none; border:none; cursor:pointer;">✕</button>
+    <div id="matchDetailsContent"></div>
+  </dialog>
+
+  <script>
+    // Firebase config - replace with your own project config
+    const firebaseConfig = {
+    apiKey: "AIzaSyB81hyLiAOdqyywHG6tpyZ4fHuzPThcEVc",
+    authDomain: "childstats-f2ec0.firebaseapp.com",
+    projectId: "childstats-f2ec0",
+    storageBucket: "childstats-f2ec0.firebasestorage.app",
+    messagingSenderId: "310668053386",
+    appId: "1:310668053386:web:cef9769463ed80fb805673",
+    measurementId: "G-759ZQP3205"
+  };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // Elements
+    const authSection = document.getElementById('authSection');
+    const dashboard = document.getElementById('dashboard');
+    const authForm = document.getElementById('authForm');
+    const emailInput = document.getElementById('emailInput');
+    const authMessage = document.getElementById('authMessage');
+    const authTitle = document.getElementById('authTitle');
+    const authSubmitBtn = document.getElementById('authSubmitBtn');
+
+    const btnLogin = document.getElementById('btnLogin');
+    const btnRegister = document.getElementById('btnRegister');
+    const authButtons = document.getElementById('authButtons');
+    const userInfo = document.getElementById('userInfo');
+    const userEmailSpan = document.getElementById('userEmail');
+    const btnLogout = document.getElementById('btnLogout');
+
+    const battingAvgEl = document.getElementById('battingAvg');
+    const bowlingAvgEl = document.getElementById('bowlingAvg');
+    const matchListEl = document.getElementById('matchList');
+    const btnAddMatch = document.getElementById('btnAddMatch');
+
+    const matchDialog = document.getElementById('matchDialog');
+    const matchForm = document.getElementById('matchForm');
+    const cancelMatchBtn = document.getElementById('cancelMatchBtn');
+
+    const matchDetailsDialog = document.getElementById('matchDetailsDialog');
+    const matchDetailsContent = document.getElementById('matchDetailsContent');
+    const closeDetailsBtn = document.getElementById('closeDetailsBtn');
+
+    const battingGraphCtx = document.getElementById('battingGraph').getContext('2d');
+    let battingChart = null;
+
+    let currentUser = null;
+    let editingMatchId = null;
+
+    // Email link sign-in config
+    const actionCodeSettings = {
+      url: window.location.origin,
+      handleCodeInApp: true,
+    };
+
+    // Show/hide UI based on auth state
+    function updateUI(user) {
+      if (user) {
+        currentUser = user;
+        authSection.style.display = 'none';
+        dashboard.style.display = 'block';
+        authButtons.style.display = 'none';
+        userInfo.style.display = 'flex';
+        userEmailSpan.textContent = user.email;
+        loadDashboardData();
+      } else {
+        currentUser = null;
+        authSection.style.display = 'block';
+        dashboard.style.display = 'none';
+        authButtons.style.display = 'flex';
+        userInfo.style.display = 'none';
+        authMessage.textContent = '';
+        authForm.reset();
+      }
+    }
+
+    // Listen for auth state changes
+    auth.onAuthStateChanged(user => {
+      updateUI(user);
+    });
+
+    // Send sign-in link
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = emailInput.value.trim();
+      if (!email) return;
+
+      try {
+        await auth.sendSignInLinkToEmail(email, actionCodeSettings);
+        window.localStorage.setItem('emailForSignIn', email);
+        authMessage.style.color = 'green';
+        authMessage.textContent = 'Sign-in link sent! Check your email.';
+        authForm.reset();
+      } catch (error) {
+        console.error(error);
+        authMessage.style.color = 'red';
+        authMessage.textContent = 'Failed to send sign-in link.';
+      }
+    });
+
+    // Complete sign-in if link clicked
+    async function completeSignIn() {
+      if (auth.isSignInWithEmailLink(window.location.href)) {
+        let email = window.localStorage.getItem('emailForSignIn');
+        if (!email) {
+          email = window.prompt('Please enter your email for confirmation');
+        }
+        try {
+          const result = await auth.signInWithEmailLink(email, window.location.href);
+          window.localStorage.removeItem('emailForSignIn');
+          history.replaceState({}, document.title, window.location.pathname); // Clean URL
+          updateUI(result.user);
+        } catch (error) {
+          console.error(error);
+          authMessage.style.color = 'red';
+          authMessage.textContent = 'Failed to sign in with link.';
+        }
+      }
+    }
+    completeSignIn();
+
+    // Logout
+    btnLogout.addEventListener('click', () => {
+      auth.signOut();
+    });
+
+    // Load dashboard data: matches, averages, graph
+    async function loadDashboardData() {
+      if (!currentUser) return;
+
+      const matchesSnapshot = await db.collection('users').doc(currentUser.uid).collection('matches').orderBy('date', 'asc').get();
+      const matches = [];
+      matchesSnapshot.forEach(doc => {
+        matches.push({ id: doc.id, ...doc.data() });
+      });
+
+      renderMatchList(matches);
+      const averages = calculateAverages(matches);
+      battingAvgEl.textContent = averages.battingAverage;
+      bowlingAvgEl.textContent = averages.bowlingAverage;
+      renderBattingGraph(matches);
+    }
+
+    // Render match list
+    function renderMatchList(matches) {
+      matchListEl.innerHTML = '';
+      if (matches.length === 0) {
+        matchListEl.innerHTML = '<p>No matches added yet.</p>';
+        return;
+      }
+      matches.forEach(match => {
+        const div = document.createElement('div');
+        div.className = 'match-item';
+        div.tabIndex = 0;
+        div.setAttribute('role', 'button');
+        div.setAttribute('aria-label', `View details for match ${match.teamFor} vs ${match.opponent} on ${match.date}`);
+        div.innerHTML = `
+          <div class="info">${escapeHtml(match.teamFor)} vs ${escapeHtml(match.opponent)}</div>
+          <div class="date">${escapeHtml(match.date)}</div>
+        `;
+        div.addEventListener('click', () => openMatchDetails(match));
+        div.addEventListener('keypress', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openMatchDetails(match);
+          }
+        });
+        matchListEl.appendChild(div);
+      });
+    }
+
+    // Calculate batting and bowling averages
+    function calculateAverages(matches) {
+      let totalRuns = 0, innings = 0;
+      let totalWickets = 0, totalRunsConceded = 0, bowlingInnings = 0;
+
+      matches.forEach(m => {
+        if (m.batting && typeof m.batting.runs === 'number' && m.batting.howOut !== 'Did not bat') {
+          totalRuns += m.batting.runs;
+          innings++;
+        }
+        if (m.bowling && typeof m.bowling.wickets === 'number' && m.bowling.wickets > 0) {
+          totalWickets += m.bowling.wickets;
+          totalRunsConceded += m.bowling.runsConceded || 0;
+          bowlingInnings++;
+        }
+      });
+
+      const battingAverage = innings ? (totalRuns / innings).toFixed(2) : 'N/A';
+      const bowlingAverage = (bowlingInnings && totalWickets) ? (totalRunsConceded / totalWickets).toFixed(2) : 'N/A';
+
+      return { battingAverage, bowlingAverage };
+    }
+
+    // Render batting runs graph using Chart.js
+    function renderBattingGraph(matches) {
+      const labels = matches.map(m => m.date);
+      const runsData = matches.map(m => (m.batting?.runs ?? 0));
+
+      if (battingChart) {
+        battingChart.destroy();
+      }
+
+      battingChart = new Chart(battingGraphCtx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Runs per innings',
+            data: runsData,
+            borderColor: 'rgba(15,118,110,0.8)',
+            backgroundColor: 'rgba(15,118,110,0.3)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+          }]
+        },
+        options: {
+          scales: {
+            y: {
+              beginAtZero: true,
+              title: { display: true, text: 'Runs' }
+            },
+            x: {
+              title: { display: true, text: 'Match Date' }
+            }
+          },
+          responsive: true,
+          plugins: {
+            legend: { display: true }
+          }
+        }
+      });
+    }
+
+    // Open match details modal
+    async function openMatchDetails(match) {
+      let photosHtml = '';
+      if (match.photos && match.photos.length > 0) {
+        photosHtml = '<div class="photo-gallery">';
+        for (const url of match.photos) {
+          photosHtml += `<img src="${escapeHtml(url)}" alt="Match photo" />`;
+        }
+        photosHtml += '</div>';
+      } else {
+        photosHtml = '<p>No photos uploaded for this match.</p>';
+      }
+
+      const html = `
+        <h3>${escapeHtml(match.teamFor)} vs ${escapeHtml(match.opponent)} (${escapeHtml(match.date)})</h3>
+        <p><strong>Result:</strong> ${escapeHtml(match.result)}</p>
+        <p><strong>Batting:</strong> ${match.batting?.runs ?? '-'} runs, ${match.batting?.balls ?? '-'} balls, ${match.batting?.howOut ?? '-'}</p>
+        <p><strong>Batting Notes:</strong> ${escapeHtml(match.batting?.notes ?? '')}</p>
+        <p><strong>Bowling:</strong> ${match.bowling?.overs ?? '-'} overs, ${match.bowling?.maidens ?? '-'} maidens, ${match.bowling?.runsConceded ?? '-'} runs, ${match.bowling?.wickets ?? '-'} wickets</p>
+        <p><strong>Bowling Notes:</strong> ${escapeHtml(match.bowling?.notes ?? '')}</p>
+        <p><strong>Equipment:</strong> Bat: ${escapeHtml(match.equipment?.bat ?? '-')}, Footwear: ${escapeHtml(match.equipment?.footwear ?? '-')}</p>
+        <p><strong>Equipment Notes:</strong> ${escapeHtml(match.equipment?.notes ?? '')}</p>
+        <p><strong>Biggest Win Margin:</strong> ${escapeHtml(match.margin ?? '-')}</p>
+        <h4>Photos</h4>
+        ${photosHtml}
+      `;
+
+      matchDetailsContent.innerHTML = html;
+      matchDetailsDialog.showModal();
+    }
+
+    closeDetailsBtn.addEventListener('click', () => {
+      matchDetailsDialog.close();
+    });
+
+    // Escape HTML utility
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text.replace(/[&<>"']/g, function (m) {
+        return ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#039;'
+        })[m];
+      });
+    }
+
+    // Add match button opens modal for new match
+    btnAddMatch.addEventListener('click', () => {
+      editingMatchId = null;
+      resetMatchForm();
+      matchDialog.showModal();
+    });
+
+    cancelMatchBtn.addEventListener('click', () => {
+      matchDialog.close();
+    });
+
+    // Handle match form submission
+    matchForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+
+      const matchData = await getMatchFormData();
+      if (!matchData) return;
+
+      try {
+        if (editingMatchId) {
+          // Update existing match
+          await db.collection('users').doc(currentUser.uid).collection('matches').doc(editingMatchId).set(matchData, { merge: true });
+        } else {
+          // Add new match
+          await db.collection('users').doc(currentUser.uid).collection('matches').add(matchData);
+        }
+        matchDialog.close();
+        loadDashboardData();
+      } catch (error) {
+        console.error('Error saving match:', error);
+        alert('Failed to save match.');
+      }
+    });
+
+    // Extract match form data and upload photos
+    async function getMatchFormData() {
+      const teamFor = document.getElementById('teamForInput').value.trim();
+      const opponent = document.getElementById('opponentInput').value.trim();
+      const date = document.getElementById('dateInput').value;
+      const result = document.getElementById('resultInput').value;
+
+      if (!teamFor || !opponent || !date || !result) {
+        alert('Please fill in all required fields.');
+        return null;
+      }
+
+      const runs = parseNumber(document.getElementById('runsInput').value);
+      const balls = parseNumber(document.getElementById('ballsInput').value);
+      const howOut = document.getElementById('howOutInput').value || null;
+      const batNotes = document.getElementById('batNotesInput').value.trim() || null;
+
+      const overs = parseFloatOrNull(document.getElementById('oversInput').value);
+      const maidens = parseNumber(document.getElementById('maidensInput').value);
+      const runsConceded = parseNumber(document.getElementById('runsConcededInput').value);
+      const wickets = parseNumber(document.getElementById('wicketsInput').value);
+      const bowlNotes = document.getElementById('bowlNotesInput').value.trim() || null;
+
+      const margin = document.getElementById('marginInput').value.trim() || null;
+      const bat = document.getElementById('batInput').value.trim() || null;
+      const footwear = document.getElementById('shoesInput').value || null;
+      const equipNotes = document.getElementById('equipNotesInput').value.trim() || null;
+
+      // Upload photos to Firebase Storage
+      const photosInput = document.getElementById('photosInput');
+      const photosFiles = photosInput.files;
+      const photoUrls = [];
+
+      for (const file of photosFiles) {
+        const url = await uploadPhoto(file, currentUser.uid);
+        if (url) photoUrls.push(url);
+      }
+
+      return {
+        teamFor,
+        opponent,
+        date,
+        result,
+        margin,
+        batting: { runs, balls, howOut, notes: batNotes },
+        bowling: { overs, maidens, runsConceded, wickets, notes: bowlNotes },
+        equipment: { bat, footwear, notes: equipNotes },
+        photos: photoUrls,
+        createdAt: new Date().toISOString()
+      };
+    }
+
+    function parseNumber(value) {
+      const n = Number(value);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function parseFloatOrNull(value) {
+      const f = parseFloat(value);
+      return Number.isFinite(f) ? f : null;
+    }
+
+    // Upload photo to Firebase Storage
+    async function uploadPhoto(file, userId) {
+      const storageRef = storage.ref();
+      const path = `users/${userId}/photos/${Date.now()}_${file.name}`;
+      const fileRef = storageRef.child(path);
+      try {
+        const snapshot = await fileRef.put(file);
+        const url = await snapshot.ref.getDownloadURL();
+        return url;
+      } catch (error) {
+        console.error('Upload failed:', error);
+        return null;
+      }
+    }
+
+    // Reset match form
+    function resetMatchForm() {
+      matchForm.reset();
+      editingMatchId = null;
+      document.getElementById('matchDialogTitle').textContent = 'Add Match';
+    }
+
+    // Initialize buttons for login/register to toggle auth form title
+    btnLogin.addEventListener('click', () => {
+      authTitle.textContent = 'Login with Email Link';
+      authSubmitBtn.textContent = 'Send Sign-In Link';
+      authMessage.textContent = '';
+      authSection.style.display = 'block';
+      dashboard.style.display = 'none';
+    });
+
+    btnRegister.addEventListener('click', () => {
+      alert('Registration is via email link sign-in. Just enter your email and check your inbox.');
+      authTitle.textContent = 'Register / Login with Email Link';
+      authSubmitBtn.textContent = 'Send Sign-In Link';
+      authMessage.textContent = '';
+      authSection.style.display = 'block';
+      dashboard.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
